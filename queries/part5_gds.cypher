@@ -221,15 +221,20 @@ YIELD totalCost, path
 RETURN totalCost AS hops,
        [n IN nodes(path) | n.userId] AS userChain;
 
-// Крок 2в. Візуалізація того самого шляху для скриншоту.
-// Neo4j Browser малює граф лише з результату Cypher-запиту,
-// тому для картинки шлях шукаємо звичайним shortestPath по
-// ребрах SIMILAR. Вагу ребер ні Dijkstra вище, ні shortestPath
-// тут не враховують, тож обидва шукають найменшу кількість
-// кроків і дають шлях однакової довжини (3). Кольори вузлів на
-// скриншоті - мітки спільнот з кроку 3д.
-MATCH p = shortestPath((a:User {userId: 284})-[:SIMILAR*..6]-(b:User {userId: 1561}))
-RETURN p;
+// Крок 2в. Той самий Dijkstra для скриншоту: повертаємо path,
+// і Neo4j Browser малює його як граф. GDS віддає шлях
+// "віртуальними" ребрами з типом PATH_0, а вузли справжні.
+// Щоб Browser не домальовував між вузлами ще й ребра SIMILAR,
+// у ньому вимкнено "Connect result nodes" (:config autoComplete: false),
+// а щоб на вузлах були номери користувачів:
+// :style node.User { caption: '{userId}'; }
+MATCH (u1:User {userId: 284}), (u2:User {userId: 1561})
+CALL gds.shortestPath.dijkstra.stream(
+  'userGraph',
+  { sourceNode: u1, targetNode: u2 }
+)
+YIELD totalCost, path
+RETURN totalCost, path;
 
 // Крок 2б. Чи всі користувачі з ребрами SIMILAR пов'язані між
 // собою. WCC рахує окремі "острови" графа. Якщо всі 1472 активні
